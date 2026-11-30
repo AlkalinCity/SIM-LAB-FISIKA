@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIM-LAB FISIKA UNSIL | Sistem Informasi Laboratorium Fisika Universitas Siliwangi</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+</head>
+<body>
+
+    <!-- HALAMAN LOGIN & REGISTRASI -->
+    <section id="loginPage" class="login-wrapper">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="logo-container">
+                    <img src="img/logo-lab-unsil.png" alt="Logo Lab Fisika UNSIL" class="logo-img" onerror="this.style.display='none'; document.getElementById('fallbackLogoLogin').style.display='flex';">
+                    <div id="fallbackLogoLogin" class="logo-circle" style="display:none;">⚛️</div>
+                </div>
+                <h1>SIM-LAB FISIKA UNSIL</h1>
+                <p>Sistem Informasi Laboratorium Fisika Universitas Siliwangi</p>
+            </div>
+
+            <!-- Pilihan Jenis Akses: Internal vs Eksternal (Tamu) -->
+            <div class="auth-mode-tabs">
+                <button type="button" id="btnModeInternal" class="auth-tab active" onclick="pilihModeAuth('internal')">Internal UNSIL</button>
+                <button type="button" id="btnModeEksternal" class="auth-tab" onclick="pilihModeAuth('eksternal')">Eksternal (Tamu)</button>
+            </div>
+
+            <!-- PANEL 1: LOGIN INTERNAL (Kepala Lab/Laboran, Dosen, Guru, Mahasiswa) -->
+            <form id="formLoginInternal" onsubmit="prosesLoginInternal(event)">
+                <p class="auth-hint">Masuk menggunakan akun Kepala Lab/Laboran, Dosen, Guru, atau Mahasiswa (NPM).</p>
+                <div class="input-group">
+                    <label for="loginUsername">Username / Email Institusi / NPM</label>
+                    <input type="text" id="loginUsername" placeholder="Contoh: admin2153@unsil.ac.id / dosen2153@unsil.ac.id / NPM" required>
+                </div>
+                <div class="input-group">
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" placeholder="Masukkan password Anda" required>
+                </div>
+                <p id="loginErrorInternal" class="error-msg"></p>
+                <button type="submit" class="btn-primary btn-block">Masuk sebagai Internal</button>
+            </form>
+
+            <!-- PANEL 2: LOGIN & REGISTRASI EKSTERNAL (TAMU) -->
+            <div id="panelEksternal" style="display: none;">
+                <div class="sub-auth-switch">
+                    <button type="button" id="btnSubLoginTamu" class="sub-tab active" onclick="pilihSubTamu('login')">Masuk Tamu</button>
+                    <button type="button" id="btnSubDaftarTamu" class="sub-tab" onclick="pilihSubTamu('daftar')">Daftar Akun Baru</button>
+                </div>
+
+                <!-- Form Masuk Tamu -->
+                <form id="formLoginTamu" onsubmit="prosesLoginTamu(event)">
+                    <div class="input-group">
+                        <label for="tamuLoginEmail">Email Terdaftar</label>
+                        <input type="email" id="tamuLoginEmail" placeholder="Masukkan email Anda" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="tamuLoginPassword">Password</label>
+                        <input type="password" id="tamuLoginPassword" placeholder="Masukkan password Anda" required>
+                    </div>
+                    <p id="loginErrorTamu" class="error-msg"></p>
+                    <button type="submit" class="btn-primary btn-block">Masuk sebagai Tamu</button>
+                </form>
+
+                <!-- Form Registrasi Akun Tamu -->
+                <form id="formDaftarTamu" style="display: none;" onsubmit="prosesDaftarTamu(event)">
+                    <div class="input-group">
+                        <label for="tamuDaftarNama">Nama Lengkap *</label>
+                        <input type="text" id="tamuDaftarNama" placeholder="Nama lengkap / asal instansi" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="tamuDaftarEmail">Email *</label>
+                        <input type="email" id="tamuDaftarEmail" placeholder="nama@email.com" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="tamuDaftarPassword">Buat Password *</label>
+                        <input type="password" id="tamuDaftarPassword" placeholder="Minimal 4 karakter" minlength="4" required>
+                    </div>
+                    <p id="daftarMsgTamu" class="error-msg"></p>
+                    <button type="submit" class="btn-teal btn-block">Daftarkan Akun Tamu</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- HALAMAN UTAMA APLIKASI -->
+    <div id="appPage" style="display: none;">
+        <header class="navbar">
+            <div class="brand-flex">
+                <img src="img/logo-lab-unsil.png" alt="Logo Lab" class="navbar-logo" onerror="this.style.display='none';">
+                <div class="brand">
+                    <h1>SIM-LAB FISIKA UNSIL</h1>
+                    <p>Sistem Informasi Laboratorium Fisika Universitas Siliwangi</p>
+                </div>
+            </div>
+
+            <div class="nav-right-group">
+                <!-- TOMBOL LONCENG NOTIFIKASI (Khusus Pengguna Selain Kepala Lab/Laboran) -->
+                <div id="notifWrapper" class="notif-wrapper non-laboran-only" style="display: none;">
+                    <button type="button" class="btn-bell" onclick="togglePanelNotifikasi()" title="Notifikasi Persetujuan Peminjaman">
+                        🔔
+                        <span id="notifBadge" class="notif-badge" style="display: none;">0</span>
+                    </button>
+                    <div id="notifDropdown" class="notif-dropdown" style="display: none;">
+                        <div class="notif-header">
+                            <strong>Notifikasi Persetujuan Lab</strong>
+                            <button type="button" class="btn-link-sm" onclick="tandaiSemuaDibaca()">Tandai dibaca</button>
+                        </div>
+                        <div id="notifList" class="notif-list"></div>
+                    </div>
+                </div>
+
+                <div class="user-info">
+                    <div class="user-details">
+                        <span id="displayUserEmail" class="user-email">user@unsil.ac.id</span>
+                        <span id="displayUserRole" class="role-badge">Peran</span>
+                    </div>
+                    <button class="btn-logout" onclick="prosesLogout()">Keluar</button>
+                </div>
+            </div>
+        </header>
+
+        <main class="container">
+            <!-- Navigasi Utama -->
+            <nav class="tabs">
+                <button class="tab-btn active" onclick="bukaTab('inventaris', this)">1. Master Inventaris</button>
+                <button class="tab-btn" onclick="bukaTab('peminjaman', this)">2. Layanan Peminjaman Alat</button>
+                <button class="tab-btn" onclick="bukaTab('bhp', this)">3. Bahan Habis Pakai (BHP)</button>
+                <button class="tab-btn laboran-only" onclick="bukaTab('pemeliharaan', this)">4. Pemeliharaan & Kalibrasi</button>
+                <button class="tab-btn" onclick="bukaTab('ketelusuran', this)">5. Audit Trail (Ketelusuran)</button>
+            </nav>
+
+            <!-- KOMPONEN 1: MASTER INVENTARIS -->
+            <section id="tab-inventaris" class="tab-content active">
+                <div class="section-header">
+                    <h2>Master Data Inventaris Alat/Barang Laboratorium</h2>
+                    <input type="text" id="cariAlat" onkeyup="renderSemua()" placeholder="Cari kode (FME/FET...), nama alat, atau kategori...">
+                </div>
+
+                <form id="formTambahAlat" class="card-form laboran-only" onsubmit="tambahAlat(event)">
+                    <h3>+ Tambah Alat Baru ke Master Data</h3>
+                    <div class="form-grid">
+                        <input type="text" id="kodeAlat" placeholder="Kode Alat (mis: FME-013-02)" required>
+                        <input type="text" id="namaAlat" placeholder="Nama Alat/Barang" required>
+                        <select id="kategoriAlat" required>
+                            <option value="Mekanika (FME)">Mekanika (FME)</option>
+                            <option value="Elektronika & Listrik (FET/FEM)">Elektronika & Listrik (FET/FEM)</option>
+                            <option value="Optika & Astronomi (FPT)">Optika & Astronomi (FPT)</option>
+                            <option value="Gelombang & Termodinamika (FGE/FPA)">Gelombang & Termodinamika (FGE/FPA)</option>
+                            <option value="Fisika Modern (FMD)">Fisika Modern (FMD)</option>
+                            <option value="Alat Gelas & Penunjang (FSC/FAL/TKT)">Alat Gelas & Penunjang (FSC/FAL/TKT)</option>
+                        </select>
+                        <input type="text" id="spesifikasiAlat" placeholder="Spesifikasi Lengkap" required>
+                        <input type="number" id="jumlahAlat" placeholder="Jumlah Unit Baik" min="1" value="1" required>
+                        <input type="text" id="keteranganAlat" placeholder="Keterangan / Tanggal Masuk (mis: Maret 2026)">
+                        <div class="file-input-box">
+                            <label for="fotoAlatInput">Foto Alat (Opsional):</label>
+                            <input type="file" id="fotoAlatInput" accept="image/*">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-primary">Simpan ke Master Inventaris</button>
+                </form>
+
+                <input type="file" id="updateFotoBaris" accept="image/*" style="display: none;" onchange="prosesUpdateFotoBaris(event)">
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Foto</th>
+                                <th>Kode Alat</th>
+                                <th>Nama Alat/Barang</th>
+                                <th>Kategori</th>
+                                <th>Spesifikasi</th>
+                                <th>Rincian Kondisi & Stok</th>
+                                <th>Keterangan & Masuk</th>
+                                <th>Status</th>
+                                <th class="laboran-only">Wewenang Laboran</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelInventaris"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- KOMPONEN 2: LAYANAN PEMINJAMAN ALAT (DENGAN RINGKASAN STATUS ALAT) -->
+            <section id="tab-peminjaman" class="tab-content">
+                <!-- Ringkasan Status Alat Dikelompokkan di Tab 2 -->
+                <div class="stats-grid">
+                    <div class="stat-card blue">
+                        <h3>Total Jenis Alat</h3>
+                        <p id="statTotal">0</p>
+                    </div>
+                    <div class="stat-card green">
+                        <h3>Total Unit Alat</h3>
+                        <p id="statTotalUnit">0</p>
+                    </div>
+                    <div class="stat-card orange">
+                        <h3>Sedang Dipinjam</h3>
+                        <p id="statDipinjam">0</p>
+                    </div>
+                    <div class="stat-card teal">
+                        <h3>Stok Unit Alat</h3>
+                        <p id="statStokUnit">0</p>
+                    </div>
+                    <div class="stat-card red">
+                        <h3>Rusak / Catatan</h3>
+                        <p id="statPerawatan">0</p>
+                    </div>
+                </div>
+
+                <div class="section-header">
+                    <div>
+                        <h2>Layanan Peminjaman & Pengembalian Alat</h2>
+                        <p class="subtitle">Barang hanya boleh diambil setelah status berubah menjadi <strong>Diizinkan</strong> melalui verifikasi formulir oleh Kepala Lab/Laboran.</p>
+                    </div>
+                    <div class="action-btn-group">
+                        <button class="btn-primary" onclick="bukaPanelLayanan('pinjam')">+ Ajukan Permohonan Meminjam</button>
+                        <button class="btn-teal" onclick="bukaPanelLayanan('kembali')">↩ Ajukan Pengembalian</button>
+                    </div>
+                </div>
+
+                <!-- FORM 2A: PERMOHONAN PEMINJAMAN -->
+                <form id="formPermohonanPinjam" class="card-form" style="display: none;" onsubmit="kirimPermohonanPinjam(event)">
+                    <div class="form-header-flex">
+                        <h3>Formulir Permohonan Peminjaman Alat</h3>
+                        <button type="button" class="btn-sm btn-danger" onclick="tutupSemuaPanelLayanan()">Tutup Form</button>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="field-box">
+                            <label for="reqNama">Nama Lengkap Peminjam *</label>
+                            <input type="text" id="reqNama" placeholder="Masukkan nama lengkap sesuai KTM/NIP/KTP" required>
+                        </div>
+                        <div class="field-box">
+                            <label for="reqIdNomor">NIP / NPM / No. Identitas Tamu *</label>
+                            <input type="text" id="reqIdNomor" placeholder="Contoh: 252153111001" required>
+                        </div>
+                        <div class="field-box">
+                            <label for="reqTelepon">Nomor Telepon / WhatsApp *</label>
+                            <input type="tel" id="reqTelepon" placeholder="Contoh: 081234567890" required>
+                        </div>
+                    </div>
+
+                    <div class="qr-section-box">
+                        <label><strong>Kode Alat yang Dipinjam *</strong> (Pilih daftar atau Scan/Upload QR Code pada alat)</label>
+                        <div class="qr-controls">
+                            <select id="reqKodeAlat" required>
+                                <option value="">-- Pilih Kode & Nama Alat yang Tersedia --</option>
+                            </select>
+                            <input type="number" id="reqJumlahUnit" min="1" value="1" style="max-width: 110px;" title="Jumlah Unit" required>
+                            <button type="button" class="btn-qr" onclick="mulaiScanKamera()">📷 Scan QR Kamera</button>
+                            <label class="btn-qr-upload">
+                                🖼️ Upload Foto QR Code
+                                <input type="file" id="uploadQrFile" accept="image/*" style="display:none;" onchange="scanDariFileQR(event)">
+                            </label>
+                        </div>
+                        <div id="qrReaderWrapper" style="display:none; margin-top: 10px;">
+                            <div id="qrReader" style="width: 100%; max-width: 350px;"></div>
+                            <button type="button" class="btn-sm btn-danger" style="margin-top:6px;" onclick="hentikanScanKamera()">Matikan Kamera</button>
+                        </div>
+                        <div id="qrFileHidden" style="display:none;"></div>
+                    </div>
+
+                    <div class="form-grid" style="margin-top: 0.8rem;">
+                        <div class="field-box">
+                            <label for="reqTglPinjam">Kalender Rencana Peminjaman *</label>
+                            <input type="date" id="reqTglPinjam" required>
+                        </div>
+                        <div class="field-box">
+                            <label for="reqTglKembali">Kalender Rencana Pengembalian *</label>
+                            <input type="date" id="reqTglKembali" required>
+                        </div>
+                        <div class="field-box">
+                            <label for="reqKeperluan">Keperluan / Judul Praktikum *</label>
+                            <input type="text" id="reqKeperluan" placeholder="Misal: Praktikum Pengukuran Dasar" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-primary" style="margin-top: 0.5rem;">Kirim Permohonan Peminjaman</button>
+                </form>
+
+                <!-- FORM 2B: FORMULIR PENGEMBALIAN BARANG -->
+                <form id="formPengembalianBarang" class="card-form return-form-box" style="display: none;" onsubmit="kirimPengembalianBarang(event)">
+                    <div class="form-header-flex">
+                        <h3>📋 Formulir Pengembalian Barang & Administrasi Sewa</h3>
+                        <button type="button" class="btn-sm btn-danger" onclick="tutupSemuaPanelLayanan()">Tutup Form</button>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="field-box">
+                            <label for="retNama">Nama Lengkap *</label>
+                            <input type="text" id="retNama" placeholder="Masukkan nama lengkap peminjam" required>
+                        </div>
+                        <div class="field-box">
+                            <label for="retIdNomor">NIP / NPM / Identitas *</label>
+                            <input type="text" id="retIdNomor" placeholder="Masukkan NIP atau NPM" required>
+                        </div>
+                        <div class="field-box">
+                            <label for="retTelepon">Nomor Telepon / WhatsApp *</label>
+                            <input type="tel" id="retTelepon" placeholder="Contoh: 081234567890" required>
+                        </div>
+                    </div>
+
+                    <div class="dynamic-items-box">
+                        <div class="form-header-flex" style="border:none; margin-bottom:0.5rem; padding-bottom:0;">
+                            <label><strong>Daftar Kode Alat yang Dipinjam & Dikembalikan *</strong></label>
+                            <button type="button" class="btn-sm btn-primary" onclick="tambahBarisAlatKembali()">+ Tambah Alat Lain</button>
+                        </div>
+                        <div id="wadahAlatKembali"></div>
+                    </div>
+
+                    <div class="form-grid" style="margin-top: 0.9rem;">
+                        <div class="field-box">
+                            <label for="retFotoAlat">Foto Alat Saat Dikembalikan *</label>
+                            <input type="file" id="retFotoAlat" accept="image/*" required>
+                        </div>
+                        <div class="field-box">
+                            <label for="retStatusSewa">Status Sewa *</label>
+                            <select id="retStatusSewa" required>
+                                <option value="Lunas">Lunas</option>
+                                <option value="Kurang Pembayaran">Kurang Pembayaran</option>
+                            </select>
+                        </div>
+                        <div class="field-box">
+                            <label for="retBuktiBayar">Bukti Pembayaran Sewa (Foto/Struk) *</label>
+                            <input type="file" id="retBuktiBayar" accept="image/*" required>
+                        </div>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="field-box">
+                            <label for="retJumlahBayarTeks">Jumlah Pembayaran (Terbilang) *</label>
+                            <input type="text" id="retJumlahBayarTeks" placeholder="contoh: Dua Ratus Ribu Rupiah" required>
+                        </div>
+                        <div class="field-box">
+                            <label for="retKeteranganBayar">Keterangan *</label>
+                            <input type="text" id="retKeteranganBayar" placeholder="contoh: /pembayaran sewa multimeter dan jangka sorong" required>
+                        </div>
+                        <div class="field-box">
+                            <label for="retNominalBayar">Nominal Pembayaran *</label>
+                            <input type="text" id="retNominalBayar" placeholder="contoh: /200000/" required>
+                        </div>
+                    </div>
+
+                    <div class="field-box" style="margin-bottom: 0.8rem;">
+                        <label for="retCatatanKhusus">Catatan Khusus</label>
+                        <textarea id="retCatatanKhusus" rows="2" placeholder="Tuliskan catatan khusus jika ada kendala alat atau kekurangan pembayaran..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-teal">Kirim Formulir Pengembalian Barang</button>
+                </form>
+
+                <!-- Tabel Daftar Permohonan Peminjaman -->
+                <h3 style="margin: 1rem 0 0.5rem; font-size: 1rem;">Daftar Permohonan & Status Peminjaman Alat</h3>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Waktu Pengajuan</th>
+                                <th>Identitas Peminjam</th>
+                                <th>Kode & Nama Alat</th>
+                                <th>Jadwal Rencana (Pinjam → Kembali)</th>
+                                <th>Status Izin & Catatan</th>
+                                <th class="laboran-only">Verifikasi Kepala Lab / Laboran</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelPeminjaman"></tbody>
+                    </table>
+                </div>
+
+                <!-- Tabel Riwayat Pengajuan Pengembalian Barang -->
+                <h3 style="margin: 1.8rem 0 0.5rem; font-size: 1rem;">Data Pengajuan Pengembalian Barang & Administrasi Sewa</h3>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Waktu Kembali</th>
+                                <th>Identitas Peminjam</th>
+                                <th>Alat & Keadaan Alat</th>
+                                <th>Foto Alat & Bukti Bayar</th>
+                                <th>Status & Rincian Pembayaran</th>
+                                <th>Catatan Khusus</th>
+                                <th class="laboran-only">Validasi Pengembalian</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelPengembalian"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- KOMPONEN 3: BAHAN HABIS PAKAI (BHP) -->
+            <section id="tab-bhp" class="tab-content">
+                <div class="section-header">
+                    <div>
+                        <h2>Data Inventaris Bahan Habis Pakai (BHP)</h2>
+                        <p class="subtitle">Daftar komponen elektronika, bahan kimia, dan perlengkapan praktikum habis pakai (Update Maret 2026).</p>
+                    </div>
+                    <input type="text" id="cariBHP" onkeyup="renderBHP()" placeholder="Cari kode BHP, nama bahan, atau spesifikasi...">
+                </div>
+
+                <!-- Form Tambah BHP (Khusus Kepala Lab / Laboran) -->
+                <form id="formTambahBHP" class="card-form laboran-only" onsubmit="tambahBHP(event)">
+                    <h3>+ Tambah Bahan Habis Pakai (BHP) Baru</h3>
+                    <div class="form-grid">
+                        <input type="text" id="kodeBHP" placeholder="Kode Bahan (mis: BHP 47)" required>
+                        <input type="text" id="namaBHP" placeholder="Nama Bahan Habis Pakai" required>
+                        <input type="text" id="jumlahBHP" placeholder="Jumlah Total & Satuan (mis: 20 bh / 2 lt)" required>
+                        <input type="text" id="spesifikasiBHP" placeholder="Spesifikasi / Rincian Ukuran" required>
+                    </div>
+                    <button type="submit" class="btn-primary">Simpan ke Daftar BHP</button>
+                </form>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Kode Bahan</th>
+                                <th>Nama Bahan</th>
+                                <th>Jumlah Total</th>
+                                <th>Spesifikasi & Rincian</th>
+                                <th class="laboran-only">Aksi Laboran</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelBHP"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- KOMPONEN 4: PEMELIHARAAN & KALIBRASI (HANYA KEPALA LAB / LABORAN) -->
+            <section id="tab-pemeliharaan" class="tab-content laboran-only">
+                <h2>Kartu Riwayat Pemeliharaan & Kalibrasi</h2>
+
+                <form id="formRawat" class="card-form" onsubmit="catatPemeliharaan(event)">
+                    <h3>Catat Pemeriksaan / Perbaikan / Kalibrasi</h3>
+                    <div class="form-grid">
+                        <select id="pilihAlatRawat" required></select>
+                        <input type="text" id="temuanRawat" placeholder="Temuan / Kerusakan" required>
+                        <input type="text" id="tindakanRawat" placeholder="Tindakan Perbaikan" required>
+                        <select id="hasilRawat">
+                            <option value="Sudah Diperbaiki">Sudah Diperbaiki</option>
+                            <option value="Rusak Ringan (masih bisa dipakai)">Rusak Ringan (masih bisa dipakai)</option>
+                            <option value="Rusak Berat (tidak bisa dipakai dan harus diperbaiki)">Rusak Berat (tidak bisa dipakai dan harus diperbaiki)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-primary">Simpan Riwayat Pemeliharaan</button>
+                </form>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tanggal & Waktu</th>
+                                <th>Kode & Nama Alat</th>
+                                <th>Temuan</th>
+                                <th>Tindakan Perbaikan</th>
+                                <th>Petugas</th>
+                                <th>Kondisi Akhir</th>
+                                <th>Edit Kondisi Akhir</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelPemeliharaan"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- KOMPONEN 5: KETELUSURAN / AUDIT TRAIL -->
+            <section id="tab-ketelusuran" class="tab-content">
+                <div class="section-header">
+                    <div>
+                        <h2>Audit Trail & Jejak Aktivitas Data</h2>
+                        <p class="subtitle">Merekam identitas akun, peran, dan waktu setiap perubahan data.</p>
+                    </div>
+                    <button class="btn-danger laboran-only" onclick="resetDataDemo()">Reset ke Data Awal</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Akun & Peran Aktor</th>
+                                <th>Jenis Aktivitas</th>
+                                <th>Detail Perubahan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelAudit"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL VERIFIKASI FORMULIR PEMINJAMAN (KEPALA LAB / LABORAN) -->
+    <div id="modalVerifikasiPinjam" class="modal-foto" onclick="tutupModalVerifikasi()">
+        <div class="modal-edit-card" style="max-width: 520px;" onclick="event.stopPropagation()">
+            <h3>Verifikasi Formulir Peminjaman Alat</h3>
+            <div id="detailVerifikasiPinjam" class="verifikasi-detail-box"></div>
+            <div class="input-group" style="margin-top: 0.9rem;">
+                <label for="catatanVerifikasiInput">Catatan dari Kepala Lab / Laboran (Wajib diisi jika ditolak, opsional jika diizinkan):</label>
+                <textarea id="catatanVerifikasiInput" rows="2" placeholder="Contoh: Diizinkan, silakan ambil di ruang laboran / Ditolak karena alat sedang dikalibrasi"></textarea>
+            </div>
+            <div style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:1rem;">
+                <button type="button" class="btn-sm btn-danger" onclick="prosesKeputusanPinjam('Ditolak')">✕ Tolak Permohonan</button>
+                <button type="button" class="btn-primary" style="background:#10b981;" onclick="prosesKeputusanPinjam('Diizinkan')">✓ Izinkan (ACC) Peminjaman</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT KONDISI ALAT (WEWENANG KEPALA LAB / LABORAN) -->
+    <div id="modalEditKondisi" class="modal-foto" onclick="tutupModalKondisi()">
+        <div class="modal-edit-card" onclick="event.stopPropagation()">
+            <h3>Edit Rincian Kondisi & Status Alat</h3>
+            <p id="editKondisiJudul" class="subtitle"></p>
+            <form onsubmit="simpanEditKondisi(event)">
+                <input type="hidden" id="editIndexAlat">
+                <div class="input-group">
+                    <label for="editJumlahBaik">Jumlah Unit Kondisi Baik:</label>
+                    <input type="number" id="editJumlahBaik" min="0" required>
+                </div>
+                <div class="input-group">
+                    <label for="editJumlahRusak">Jumlah Unit Rusak (Ringan/Berat):</label>
+                    <input type="number" id="editJumlahRusak" min="0" required>
+                </div>
+                <div class="input-group">
+                    <label for="editJumlahDipinjam">Jumlah Unit Sedang Dipinjam:</label>
+                    <input type="number" id="editJumlahDipinjam" min="0" required>
+                </div>
+                <div class="input-group">
+                    <label for="editKeteranganAlat">Catatan / Keterangan Kerusakan:</label>
+                    <input type="text" id="editKeteranganAlat" placeholder="Contoh: Skala luntur / Kabel putus">
+                </div>
+                <div style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:1rem;">
+                    <button type="button" class="btn-sm btn-danger" onclick="tutupModalKondisi()">Batal</button>
+                    <button type="submit" class="btn-primary">Simpan Perubahan Kondisi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL PREVIEW FOTO ZOOM -->
+    <div id="modalFoto" class="modal-foto" onclick="tutupModalFoto()">
+        <div class="modal-foto-content" onclick="event.stopPropagation()">
+            <span class="close-modal" onclick="tutupModalFoto()">&times;</span>
+            <img id="imgModalPreview" src="" alt="Preview Alat">
+            <p id="captionModalPreview"></p>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
